@@ -1,22 +1,31 @@
 {
   "manifest_version": 3,
-  "name": "Toggle Vertical Tabs",
-  "description": "Keyboard shortcut to toggle Chrome's native vertical tab bar",
-  "version": "1.0",
+  "name": "Vertical Tabs",
+  "description": "A cross-platform vertical tab bar in a side panel, with a keyboard shortcut to collapse or expand it.",
+  "version": "2.0",
+  "minimum_chrome_version": "116",
   "permissions": [
-    "nativeMessaging"
+    "tabs",
+    "sidePanel"
   ],
   "commands": {
     "toggle-vertical-tabs": {
       "suggested_key": {
-        "default": "Ctrl+S",
-        "mac": "Ctrl+S"
+        "default": "Ctrl+Shift+S",
+        "mac": "Command+Shift+S"
       },
-      "description": "Toggle vertical tab bar"
+      "description": "Toggle the vertical tabs side panel"
     }
   },
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Toggle Vertical Tabs"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
   },
   "icons": {
     "16": "icons/icon16.png",

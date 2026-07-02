@@ -1,57 +1,61 @@
-# Toggle Vertical Tabs — Chrome Extension
+# Vertical Tabs — Cross-Platform Chrome Extension
 
-Keyboard shortcut (`Ctrl+S`) to collapse/expand the **native vertical tab bar** of Google Chrome on macOS.
+A vertical tab bar that lives in Chrome's **side panel**, with a keyboard
+shortcut (`Ctrl+Shift+S`, or `⌘+Shift+S` on macOS) to collapse or expand it.
 
-Chrome doesn't expose any extension API or built-in shortcut to toggle the vertical tab strip. This extension works around that limitation by using **Native Messaging** to call an **AppleScript** that clicks the native "Collapse Tabs" / "Expand Tabs" button via macOS Accessibility.
+Works on **Windows, macOS, Linux, and ChromeOS** — no native messaging host,
+no shell scripts, no OS accessibility permissions.
 
 Inspired by [this tweet from @sawyerhood](https://x.com/sawyerhood/status/2036944017146208402).
+
+## Why this fork exists
+
+Chrome doesn't expose any API to toggle its *built-in* vertical tab strip. The
+original version of this extension worked around that with **Native
+Messaging → AppleScript → macOS Accessibility**, which meant it was macOS-only
+and required installing a local shell script as a native messaging host.
+
+There is no way for any extension to control Chrome's native tab strip without
+that native bridge. So this fork takes a different, fully cross-platform route:
+instead of driving Chrome's native strip, it renders **its own vertical tab
+list** in the [Side Panel](https://developer.chrome.com/docs/extensions/reference/api/sidePanel),
+and the shortcut collapses/expands *that*. Everything runs inside the
+extension's own APIs — nothing outside the browser.
 
 ## How it works
 
 ```
-Ctrl+S → Chrome Extension → Native Messaging → shell script → AppleScript → clicks "Collapse Tabs" button
+Ctrl+Shift+S → Chrome Extension → chrome.sidePanel.open() / window.close()
 ```
 
-1. The extension registers a keyboard shortcut via Chrome's `commands` API
-2. On keypress, it sends a message to a local **native messaging host** (`com.tabbar.toggle`)
-3. The host runs an AppleScript that navigates Chrome's accessibility tree and clicks the collapse/expand button
-4. The button toggles between "Collapse Tabs" and "Expand Tabs" automatically
+- The extension registers a keyboard shortcut via Chrome's `commands` API.
+- On keypress, the service worker opens the side panel for the focused window,
+  or — if it's already open — asks it to close, giving a clean toggle.
+- The side panel lists the current window's tabs vertically (favicon, title,
+  close button), highlights the active tab, and stays in sync with the browser
+  via `chrome.tabs` events.
+- Click a tab to switch to it, the `×` to close it, or `+` to open a new one.
+
+Toggling closes the panel because the Side Panel API can open a panel but has
+no `close()` method: the panel keeps a long-lived port open to the service
+worker, so the worker knows when it's open and can tell it to `window.close()`
+itself.
 
 ## Permissions
 
-> **This extension requests only one permission and runs zero remote code.**
+> **This extension runs zero remote code and requests no network access.**
 
-| Permission | Why | What it does |
-|---|---|---|
-| **`nativeMessaging`** | Required to communicate with the local shell script that performs the toggle | Allows the extension to send a JSON message to a pre-registered local process via stdio. **No network access, no tab data, no browsing history.** |
+| Permission | Why |
+|---|---|
+| **`sidePanel`** | Show the vertical tab list in Chrome's side panel |
+| **`tabs`** | Read tab titles/URLs/favicons and switch, close, or open tabs |
 
-The native messaging host is a shell script that lives on your machine — you install it yourself and can read every line of it. It runs `osascript` (AppleScript) to click a button in Chrome's UI via macOS Accessibility.
-
-### macOS Accessibility
-
-The AppleScript uses **System Events** to interact with Chrome's UI. macOS requires explicit permission for this:
-
-**System Settings > Privacy & Security > Accessibility** — add Google Chrome (or your terminal, if testing manually).
-
-Without this permission the toggle silently fails.
+No `nativeMessaging`, no host permissions, no browsing-history access.
 
 ## Requirements
 
-- macOS (uses AppleScript + System Events)
-- Google Chrome with vertical tabs enabled
+- Google Chrome / Chromium **116+** (for the Side Panel API)
 - Node.js 18+ (build only)
-- Accessibility permission for Chrome
-
-## Enabling vertical tabs in Chrome
-
-If you don't have vertical tabs yet:
-
-1. Open `chrome://flags/#vertical-tabs`
-2. Set the flag to **Enabled**
-3. Restart Chrome
-4. Right-click the tab bar and select **"Move Tabs To The Side"**
-
-After that the vertical tab strip appears on the left side of the window with a collapse/expand button at the top.
 
 ## Install
 
@@ -67,25 +71,18 @@ npm run build
 1. Open `chrome://extensions`
 2. Enable **Developer mode** (toggle in the top right)
 3. Click **Load unpacked** and select the `dist/` folder
-4. Copy the **extension ID** shown under "Toggle Vertical Tabs"
 
-### 3. Install the native messaging host
+### 3. Use it
 
-```bash
-./host/install.sh <your-extension-id>
-```
+- Press `Ctrl+Shift+S` (`⌘+Shift+S` on macOS) in any Chrome window to toggle
+  the vertical tabs panel, or click the toolbar icon to open it.
 
-This creates a manifest at `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.tabbar.toggle.json` pointing to the local `host/toggle-tabbar.sh` script.
+### Changing the shortcut
 
-### 4. Grant Accessibility permission
-
-**System Settings > Privacy & Security > Accessibility** — make sure Google Chrome is listed and enabled.
-
-### 5. Use it
-
-Press `Ctrl+S` in any Chrome window to collapse or expand the vertical tab bar.
-
-To change the shortcut: `chrome://extensions/shortcuts`.
+The panel's footer shows the current shortcut and a **Change** button that
+opens `chrome://extensions/shortcuts`, where you can rebind it to anything you
+like. (Chrome only lets shortcuts be rebound from that page — extensions can't
+set their own bindings — so this is a shortcut to the built-in rebind UI.)
 
 ## Scripts
 
@@ -96,38 +93,25 @@ To change the shortcut: `chrome://extensions/shortcuts`.
 | `npm run typecheck` | Type-check without emitting |
 | `npm run clean` | Remove `dist/` |
 
+## Project layout
+
+```
+src/background.ts   service worker — shortcut handler + open/close toggle
+src/sidepanel.ts    side panel — renders and syncs the vertical tab list
+public/             sidepanel.html + sidepanel.css (copied into dist/)
+manifest.json       MV3 manifest
+```
+
 ## Troubleshooting
 
-**Nothing happens on Ctrl+S**
+**Nothing happens on the shortcut**
 - Check `chrome://extensions/shortcuts` — make sure the shortcut is registered
-- Open the extension's service worker console (click "Inspect views" in `chrome://extensions`) for errors
-- Verify the native host is installed: `cat ~/Library/Application\ Support/Google/Chrome/NativeMessagingHosts/com.tabbar.toggle.json`
+  and not conflicting with another extension.
+- Open the service worker console ("Inspect views" in `chrome://extensions`) for
+  errors.
 
-**"Access not allowed" or native messaging errors**
-- Re-run `./host/install.sh <extension-id>` with the correct ID
-- Make sure `host/toggle-tabbar.sh` is executable (`chmod +x host/toggle-tabbar.sh`)
-
-**AppleScript does nothing**
-- Grant Accessibility permission to Chrome in System Settings
-- Test manually: `osascript host/toggle-tabbar.sh` won't work (it expects stdin), but you can test the AppleScript directly:
-  ```bash
-  osascript -e '
-  tell application "System Events"
-      tell process "Google Chrome"
-          set base to group 1 of group 1 of group 1 of group 1 of window 1
-          click button 1 of group 1 of UI element 3 of base
-      end tell
-  end tell'
-  ```
-
-**Shortcut conflicts with "Save Page"**
-- Change the shortcut in `chrome://extensions/shortcuts` to something else (e.g., `Ctrl+Shift+S`)
-
-## Limitations
-
-- **macOS only** — relies on AppleScript and System Events
-- **Chrome only** — the accessibility tree path is specific to Google Chrome
-- The accessibility tree structure may change across Chrome versions — if the toggle breaks after a Chrome update, run `host/discover.sh` to re-map the UI elements
+**Shortcut conflict**
+- Change it in `chrome://extensions/shortcuts` to anything you like.
 
 ## License
 
