@@ -7,6 +7,8 @@ const PANEL_PORT = "vertical-tabs-panel";
 
 const listEl = document.getElementById("tabs") as HTMLUListElement;
 const newTabBtn = document.getElementById("new-tab") as HTMLButtonElement;
+const shortcutEl = document.getElementById("shortcut") as HTMLElement;
+const rebindBtn = document.getElementById("rebind") as HTMLButtonElement;
 
 // Fallback favicon (a neutral globe) for tabs without one, and for
 // chrome:// pages whose favIconUrl the extension can't load.
@@ -128,10 +130,26 @@ function wireEvents(): void {
   });
 }
 
+// Chrome doesn't let extensions set command shortcuts programmatically — the
+// only place to rebind is chrome://extensions/shortcuts. So we surface the
+// current binding and a one-click link to that page.
+async function showShortcut(): Promise<void> {
+  const commands = await chrome.commands.getAll();
+  const cmd = commands.find((c) => c.name === "toggle-vertical-tabs");
+  shortcutEl.textContent = cmd?.shortcut || "Not set";
+}
+
+function wireRebind(): void {
+  rebindBtn.addEventListener("click", () => {
+    chrome.tabs.create({ url: "chrome://extensions/shortcuts" });
+  });
+}
+
 async function init(): Promise<void> {
   await connect();
   wireEvents();
-  await render();
+  wireRebind();
+  await Promise.all([render(), showShortcut()]);
 }
 
 void init();

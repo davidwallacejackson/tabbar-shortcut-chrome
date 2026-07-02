@@ -143,3 +143,44 @@ body {
   background: var(--hover);
   color: var(--fg);
 }
+
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.shortcut-label {
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.shortcut {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: var(--fg);
+  background: var(--hover);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 2px 6px;
+}
+
+.rebind {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  color: var(--active-fg);
+  font-size: 11px;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 5px;
+}
+
+.rebind:hover {
+  background: var(--hover);
+}

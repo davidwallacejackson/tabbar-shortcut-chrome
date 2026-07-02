@@ -76,7 +76,13 @@ npm run build
 
 - Press `Ctrl+Shift+S` (`⌘+Shift+S` on macOS) in any Chrome window to toggle
   the vertical tabs panel, or click the toolbar icon to open it.
-- To change the shortcut: `chrome://extensions/shortcuts`.
+
+### Changing the shortcut
+
+The panel's footer shows the current shortcut and a **Change** button that
+opens `chrome://extensions/shortcuts`, where you can rebind it to anything you
+like. (Chrome only lets shortcuts be rebound from that page — extensions can't
+set their own bindings — so this is a shortcut to the built-in rebind UI.)
 
 ## Scripts
 
